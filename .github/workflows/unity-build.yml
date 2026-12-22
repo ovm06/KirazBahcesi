@@ -1,0 +1,61 @@
+name: Build Android (APK) & Windows (EXE)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build for ${{ matrix.targetPlatform }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - targetPlatform: Android
+            buildMethod: KirazBahcesi.Editor.KirazBahcesiBuildCLI.BuildAndroidAPK
+            artifactName: KirazBahcesi-Android-APK
+          - targetPlatform: StandaloneWindows64
+            buildMethod: KirazBahcesi.Editor.KirazBahcesiBuildCLI.BuildWindows64
+            artifactName: KirazBahcesi-Windows-x64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Unity License Secret
+        id: check_license
+        run: |
+          if [ -z "${{ secrets.UNITY_LICENSE }}" ] && [ -z "${{ secrets.UNITY_EMAIL }}" ]; then
+            echo "ERROR: UNITY_LICENSE (veya UNITY_EMAIL + UNITY_PASSWORD) GitHub Secret tanımlı değil."
+            echo "Repo Settings > Secrets and variables > Actions altında UNITY_LICENSE ekleyin ve bu workflow'u tekrar çalıştırın."
+            exit 1
+          fi
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-${{ matrix.targetPlatform }}-
+
+      - name: Build Unity Project (${{ matrix.targetPlatform }})
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.45f1
+          targetPlatform: ${{ matrix.targetPlatform }}
+          buildMethod: ${{ matrix.buildMethod }}
+          buildsPath: Builds
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifactName }}
+          path: Builds
