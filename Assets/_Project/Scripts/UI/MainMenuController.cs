@@ -47,6 +47,8 @@ namespace KirazBahcesi.UI
         [SerializeField] private Button btnDuskContinue;
 
         private int _adultGateExpectedAnswer;
+        private int _gateA;
+        private int _gateB;
 
         private void Start()
         {
@@ -54,7 +56,9 @@ namespace KirazBahcesi.UI
             BindButtons();
 
             if (SessionTimer.Instance != null)
+            {
                 SessionTimer.Instance.OnGentleWindDownReached += ShowDuskWindDown;
+            }
 
             if (adultGatePanel != null) adultGatePanel.SetActive(false);
             if (duskWindDownPanel != null) duskWindDownPanel.SetActive(false);
@@ -62,6 +66,9 @@ namespace KirazBahcesi.UI
             RefreshUI();
             if (mascotGuide != null)
                 mascotGuide.Say("Kiraz Bahçesi'ne hoş geldin! Hangi oyuna bakalım?", MascotPose.HappyWaving);
+
+            if (SessionTimer.Instance != null && SessionTimer.Instance.PendingWindDown)
+                ShowDuskWindDown();
         }
 
         private void OnDestroy()
@@ -150,15 +157,16 @@ namespace KirazBahcesi.UI
                 return;
             }
 
-            int a = Random.Range(6, 10);
-            int b = Random.Range(4, 9);
-            _adultGateExpectedAnswer = a * b;
+            _gateA = Random.Range(6, 10);
+            _gateB = Random.Range(4, 9);
+            _adultGateExpectedAnswer = _gateA * _gateB;
             if (adultGateQuestionText != null)
-                adultGateQuestionText.text = $"Ebeveyn Kilidi: {a} × {b} kaçtır?";
+                adultGateQuestionText.text = $"Ebeveyn Kilidi: {_gateA} × {_gateB} kaçtır?";
             if (adultGateInput != null)
                 adultGateInput.text = string.Empty;
 
             adultGatePanel.SetActive(true);
+            adultGatePanel.transform.SetAsLastSibling();
         }
 
         private void VerifyAdultGate()
@@ -170,7 +178,7 @@ namespace KirazBahcesi.UI
             }
             else if (adultGateQuestionText != null)
             {
-                adultGateQuestionText.text = "Tekrar deneyin (yetişkin doğrulaması).";
+                adultGateQuestionText.text = $"Tekrar deneyin: {_gateA} × {_gateB} kaçtır?";
             }
         }
 

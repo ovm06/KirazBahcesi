@@ -51,6 +51,7 @@ namespace KirazBahcesi.Features
         private MathProblem _currentProblem;
         private bool _isSplit;
         private bool _isMergedToTen;
+        private bool _isTransitioning;
         private Vector2 _leftPartOriginalPos;
 
         private void Start()
@@ -75,6 +76,8 @@ namespace KirazBahcesi.Features
 
         public void LoadNextProblem()
         {
+            StopAllCoroutines();
+            _isTransitioning = false;
             var profile = ProfileManager.Instance.ActiveProfile;
             bool isSub = _mode != SakuranboMode.AdditionMake10;
             bool? forceGenpo = _mode == SakuranboMode.SubtractionGenpo ? true :
@@ -101,7 +104,7 @@ namespace KirazBahcesi.Features
 
         private void OnSplitCherryClicked()
         {
-            if (_isSplit) return;
+            if (_isSplit || _isTransitioning) return;
             _isSplit = true;
             AudioHelper.Instance?.PlayWoodTap();
 
@@ -133,7 +136,7 @@ namespace KirazBahcesi.Features
 
         private void OnMovePartToTenClicked()
         {
-            if (!_isSplit || _isMergedToTen) return;
+            if (!_isSplit || _isMergedToTen || _isTransitioning) return;
             _isMergedToTen = true;
             AudioHelper.Instance?.PlaySuccessChime();
 
@@ -172,10 +175,26 @@ namespace KirazBahcesi.Features
             foreach (Transform c in answerChoicesParent) Destroy(c.gameObject);
 
             int ans = _currentProblem.TargetAnswer;
-            int[] offsets = { -2, -1, 0, 1 };
-            for (int i = 0; i < offsets.Length; i++)
+            var unique = new System.Collections.Generic.List<int> { ans };
+            int[] candidateOffsets = { -2, -1, 1, 2, 3, -3 };
+            for (int i = 0; i < candidateOffsets.Length && unique.Count < 4; i++)
             {
-                int val = Mathf.Max(1, ans + offsets[i]);
+                int cand = ans + candidateOffsets[i];
+                if (cand >= 1 && !unique.Contains(cand)) unique.Add(cand);
+            }
+
+            // Karıştır (doğru cevap hep aynı sırada çıkmasın)
+            for (int i = unique.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                int tmpVal = unique[i];
+                unique[i] = unique[j];
+                unique[j] = tmpVal;
+            }
+
+            for (int i = 0; i < unique.Count; i++)
+            {
+                int val = unique[i];
                 var go = new GameObject($"Choice_{val}", typeof(RectTransform), typeof(Image), typeof(Button));
                 go.transform.SetParent(answerChoicesParent, false);
                 go.GetComponent<RectTransform>().sizeDelta = new Vector2(120f, 84f);
@@ -202,6 +221,7 @@ namespace KirazBahcesi.Features
 
         private void SubmitAnswer(int val)
         {
+            if (_isTransitioning) return;
             var profile = ProfileManager.Instance.ActiveProfile;
             bool isCorrect = val == _currentProblem.TargetAnswer;
             var res = ProfileManager.Instance.Adaptive.RecordAttempt(profile, _currentProblem, isCorrect);
@@ -209,6 +229,7 @@ namespace KirazBahcesi.Features
 
             if (res.IsCorrect)
             {
+                _isTransitioning = true;
                 AudioHelper.Instance?.PlaySuccessChime();
                 profile.RecordStrategyUsage(_currentProblem.RecommendedStrategy);
                 SessionTimer.Instance?.NotifyTaskCompleted();

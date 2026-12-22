@@ -42,6 +42,7 @@ namespace KirazBahcesi.Features
 
         private MathProblem _currentProblem;
         private int _currentValue;
+        private bool _isTransitioning;
         private readonly List<string> _jumpSteps = new List<string>();
         private readonly List<Image> _hundredCells = new List<Image>();
 
@@ -101,6 +102,7 @@ namespace KirazBahcesi.Features
 
         public void LoadNextProblem()
         {
+            _isTransitioning = false;
             var profile = ProfileManager.Instance.ActiveProfile;
             _currentProblem = ProblemGenerator.GenerateGardenPath(profile.GradeLevel);
 
@@ -114,6 +116,7 @@ namespace KirazBahcesi.Features
 
         private void ResetCurrentAttempt()
         {
+            if (_isTransitioning) return;
             _currentValue = _currentProblem.OperandA;
             _jumpSteps.Clear();
             _jumpSteps.Add(_currentValue.ToString());
@@ -122,6 +125,7 @@ namespace KirazBahcesi.Features
 
         private void PerformHop(int amount)
         {
+            if (_isTransitioning) return;
             int maxAllowed = _currentProblem.TargetAnswer + 40;
             if (_currentValue + amount > maxAllowed) return;
 
@@ -159,17 +163,21 @@ namespace KirazBahcesi.Features
             Color startCol = new Color(0.420f, 0.608f, 0.431f, 0.65f);
             Color curCol = ProfileManager.Instance.GetPrimaryFruitColor();
 
+            int curMod = ((_currentValue - 1) % 100) + 1;
+            int startMod = ((_currentProblem.OperandA - 1) % 100) + 1;
+
             for (int i = 0; i < 100; i++)
             {
                 int val = i + 1;
-                if (val == _currentValue) _hundredCells[i].color = curCol;
-                else if (val == _currentProblem.OperandA) _hundredCells[i].color = startCol;
+                if (val == curMod) _hundredCells[i].color = curCol;
+                else if (val == startMod) _hundredCells[i].color = startCol;
                 else _hundredCells[i].color = normal;
             }
         }
 
         private void CheckPathAnswer()
         {
+            if (_isTransitioning) return;
             var profile = ProfileManager.Instance.ActiveProfile;
             bool isCorrect = _currentValue == _currentProblem.TargetAnswer;
             var res = ProfileManager.Instance.Adaptive.RecordAttempt(profile, _currentProblem, isCorrect);
@@ -177,6 +185,7 @@ namespace KirazBahcesi.Features
 
             if (res.IsCorrect)
             {
+                _isTransitioning = true;
                 AudioHelper.Instance?.PlaySuccessChime();
                 profile.RecordStrategyUsage(StrategyType.EmptyNumberLine);
                 SessionTimer.Instance?.NotifyTaskCompleted();

@@ -37,10 +37,16 @@ namespace KirazBahcesi.Features
         [SerializeField] private MascotGuide mascotGuide;
         [SerializeField] private WorkedExamplePlayer workedExample;
 
+        [Header("Görsel Sprite'lar")]
+        [SerializeField] private Sprite beadRedSprite;
+        [SerializeField] private Sprite beadGreenSprite;
+        [SerializeField] private Sprite beadBlueSprite;
+
         private readonly List<Image> _slotFruits = new List<Image>();
         private readonly List<TextMeshProUGUI> _slotQuestionMarks = new List<TextMeshProUGUI>();
         private MathProblem _currentProblem;
         private bool _askMakeTenMode;
+        private bool _isTransitioning;
         private Coroutine _flashRoutine;
 
         private void Start()
@@ -54,6 +60,7 @@ namespace KirazBahcesi.Features
             BuildTenSlots();
             BuildNumberPad();
             UpdateFlashLabel();
+            UpdateModeLabel();
             LoadNextProblem();
         }
 
@@ -71,6 +78,10 @@ namespace KirazBahcesi.Features
             _slotFruits.Clear();
             _slotQuestionMarks.Clear();
 
+            bool colorblind = ProfileManager.Instance.ActiveProfile != null &&
+                              ProfileManager.Instance.ActiveProfile.Accessibility.ColorblindMode;
+            Sprite primarySprite = colorblind ? beadBlueSprite : beadRedSprite;
+
             for (int i = 0; i < 10; i++)
             {
                 var cell = new GameObject($"Slot_{i}", typeof(RectTransform), typeof(Image));
@@ -81,14 +92,24 @@ namespace KirazBahcesi.Features
                 var fruitGo = new GameObject("Fruit", typeof(RectTransform), typeof(Image));
                 fruitGo.transform.SetParent(cell.transform, false);
                 var frt = fruitGo.GetComponent<RectTransform>();
-                frt.anchorMin = new Vector2(0.15f, 0.15f);
-                frt.anchorMax = new Vector2(0.85f, 0.85f);
+                frt.anchorMin = new Vector2(0.12f, 0.12f);
+                frt.anchorMax = new Vector2(0.88f, 0.88f);
                 frt.offsetMin = Vector2.zero;
                 frt.offsetMax = Vector2.zero;
                 var fImg = fruitGo.GetComponent<Image>();
-                fImg.color = i < 5
-                    ? ProfileManager.Instance.GetPrimaryFruitColor()
-                    : ProfileManager.Instance.GetSecondaryFruitColor();
+                Sprite chosen = i < 5 ? primarySprite : beadGreenSprite;
+                if (chosen != null)
+                {
+                    fImg.sprite = chosen;
+                    fImg.color = Color.white;
+                    fImg.preserveAspect = true;
+                }
+                else
+                {
+                    fImg.color = i < 5
+                        ? ProfileManager.Instance.GetPrimaryFruitColor()
+                        : ProfileManager.Instance.GetSecondaryFruitColor();
+                }
                 _slotFruits.Add(fImg);
 
                 // Boş gözler için '?' işareti
@@ -140,6 +161,7 @@ namespace KirazBahcesi.Features
 
         public void LoadNextProblem()
         {
+            _isTransitioning = false;
             var profile = ProfileManager.Instance.ActiveProfile;
             var mastery = profile.GetOrCreateMastery(TopicArea.TenFrameCrate);
             _currentProblem = ProblemGenerator.GenerateTenFrame(profile.GradeLevel, mastery.CurrentScaffold, _askMakeTenMode);
@@ -210,7 +232,16 @@ namespace KirazBahcesi.Features
         {
             _askMakeTenMode = !_askMakeTenMode;
             AudioHelper.Instance?.PlayWoodTap();
+            UpdateModeLabel();
             LoadNextProblem();
+        }
+
+        private void UpdateModeLabel()
+        {
+            if (btnToggleMode == null) return;
+            var lbl = btnToggleMode.GetComponentInChildren<TextMeshProUGUI>();
+            if (lbl != null)
+                lbl.text = _askMakeTenMode ? "Mod: 10'a Kaç Kaldı?" : "Mod: Kaç Meyve Var?";
         }
 
         private void UpdateFlashLabel()
@@ -228,6 +259,7 @@ namespace KirazBahcesi.Features
 
         private void SubmitAnswer(int chosen)
         {
+            if (_isTransitioning) return;
             var profile = ProfileManager.Instance.ActiveProfile;
             bool isCorrect = chosen == _currentProblem.TargetAnswer;
             var res = ProfileManager.Instance.Adaptive.RecordAttempt(profile, _currentProblem, isCorrect);
@@ -235,6 +267,7 @@ namespace KirazBahcesi.Features
 
             if (res.IsCorrect)
             {
+                _isTransitioning = true;
                 if (coverClothGroup != null) TweenHelper.FadeCanvasGroup(this, coverClothGroup, 0f, 0.2f);
                 AudioHelper.Instance?.PlaySuccessChime();
                 profile.RecordStrategyUsage(_askMakeTenMode ? StrategyType.Make10 : StrategyType.ConceptualSubitising);

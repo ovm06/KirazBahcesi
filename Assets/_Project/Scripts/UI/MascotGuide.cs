@@ -84,9 +84,9 @@ namespace KirazBahcesi.UI
         private void ApplyAccessibility(AccessibilitySettings settings)
         {
             if (speechText == null || settings == null) return;
-            if (settings.DyslexiaFriendlyFont && dyslexiaFont != null)
+            if (settings.DyslexiaFriendlyFont)
             {
-                speechText.font = dyslexiaFont;
+                if (dyslexiaFont != null) speechText.font = dyslexiaFont;
                 speechText.characterSpacing = 3.5f;
                 speechText.lineSpacing = 14f;
             }

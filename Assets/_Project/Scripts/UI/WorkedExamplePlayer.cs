@@ -44,6 +44,7 @@ namespace KirazBahcesi.UI
         {
             _onRetryRequested = onRetry;
             gameObject.SetActive(true);
+            transform.SetAsLastSibling();
 
             if (AudioHelper.Instance != null) AudioHelper.Instance.PlayGentleHint();
             if (mascot != null) mascot.Say("Birlikte bakalım!", MascotPose.CuriousThinking);

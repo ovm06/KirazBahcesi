@@ -16,6 +16,7 @@ namespace KirazBahcesi.Core
         public static SessionTimer Instance { get; private set; }
 
         public event Action OnGentleWindDownReached;
+        public bool PendingWindDown { get; private set; }
 
         private bool _windDownTriggeredThisSession;
         private float _saveAccumulator;
@@ -60,6 +61,7 @@ namespace KirazBahcesi.Core
         public void DismissWindDownForToday()
         {
             _windDownTriggeredThisSession = true;
+            PendingWindDown = false;
         }
 
         private void CheckGentleWindDown(ChildProfile profile)
@@ -78,6 +80,7 @@ namespace KirazBahcesi.Core
             if (timeReached || tasksReached)
             {
                 _windDownTriggeredThisSession = true;
+                PendingWindDown = true;
                 OnGentleWindDownReached?.Invoke();
             }
         }

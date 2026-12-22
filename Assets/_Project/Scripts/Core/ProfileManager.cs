@@ -36,7 +36,35 @@ namespace KirazBahcesi.Core
 
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            EnsureTurkishTmpFallback();
             LoadOrInitialize();
+        }
+
+        private static bool _turkishFallbackRegistered;
+
+        private static void EnsureTurkishTmpFallback()
+        {
+            if (_turkishFallbackRegistered) return;
+            _turkishFallbackRegistered = true;
+
+            try
+            {
+                var osFont = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Segoe UI", "Arial", "Roboto", "Noto Sans", "DejaVu Sans", "Helvetica" }, 48);
+                if (osFont == null) return;
+
+                var tmpFont = TMPro.TMP_FontAsset.CreateFontAsset(osFont);
+                if (tmpFont == null) return;
+
+                if (TMPro.TMP_Settings.fallbackFontAssets == null)
+                    TMPro.TMP_Settings.fallbackFontAssets = new System.Collections.Generic.List<TMPro.TMP_FontAsset>();
+
+                TMPro.TMP_Settings.fallbackFontAssets.Insert(0, tmpFont);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ProfileManager] Türkçe TMP fallback fontu oluşturulamadı: {ex.Message}");
+            }
         }
 
         public void LoadOrInitialize()

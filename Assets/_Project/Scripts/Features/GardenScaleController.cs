@@ -42,6 +42,7 @@ namespace KirazBahcesi.Features
         private int _stringIndex;
         private MathProblem _currentProblem;
         private int _playerAddedValue;
+        private bool _isTransitioning;
 
         private void Start()
         {
@@ -65,6 +66,7 @@ namespace KirazBahcesi.Features
 
         public void LoadNextProblem()
         {
+            _isTransitioning = false;
             var profile = ProfileManager.Instance.ActiveProfile;
             var mastery = profile.GetOrCreateMastery(TopicArea.GardenScale);
 
@@ -92,6 +94,7 @@ namespace KirazBahcesi.Features
 
         private void AdjustWeight(int delta)
         {
+            if (_isTransitioning) return;
             _playerAddedValue = Mathf.Clamp(_playerAddedValue + delta, 0, 30);
             AudioHelper.Instance?.PlayWoodTap();
             UpdateScaleVisuals();
@@ -135,6 +138,7 @@ namespace KirazBahcesi.Features
 
         private void CheckBalance()
         {
+            if (_isTransitioning) return;
             var profile = ProfileManager.Instance.ActiveProfile;
             bool isCorrect = _playerAddedValue == _currentProblem.TargetAnswer;
             var res = ProfileManager.Instance.Adaptive.RecordAttempt(profile, _currentProblem, isCorrect);
@@ -142,6 +146,7 @@ namespace KirazBahcesi.Features
 
             if (res.IsCorrect)
             {
+                _isTransitioning = true;
                 AudioHelper.Instance?.PlaySuccessChime();
                 SessionTimer.Instance?.NotifyTaskCompleted();
                 if (_numberStringMode) _stringIndex++;
@@ -150,6 +155,7 @@ namespace KirazBahcesi.Features
 
                 if (strategySelector != null)
                 {
+                    strategySelector.transform.SetAsLastSibling();
                     strategySelector.Show(_ => LoadNextProblem());
                 }
                 else

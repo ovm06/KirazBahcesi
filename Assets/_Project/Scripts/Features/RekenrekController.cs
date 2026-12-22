@@ -33,12 +33,18 @@ namespace KirazBahcesi.Features
         [SerializeField] private WorkedExamplePlayer workedExample;
         [SerializeField] private Transform coverEstimateButtonRow;
 
+        [Header("Görsel Sprite'lar")]
+        [SerializeField] private Sprite beadRedSprite;
+        [SerializeField] private Sprite beadGreenSprite;
+        [SerializeField] private Sprite beadBlueSprite;
+
         private readonly List<RectTransform> _topBeads = new List<RectTransform>();
         private readonly List<RectTransform> _bottomBeads = new List<RectTransform>();
         private int _topLeftCount;
         private int _bottomLeftCount;
         private MathProblem _currentProblem;
         private bool _leftHanded;
+        private bool _isTransitioning;
 
         private const float BeadSize = 68f;
         private const float BeadSpacing = 74f;
@@ -73,8 +79,11 @@ namespace KirazBahcesi.Features
         {
             if (parent == null) return;
             list.Clear();
-            Color primary = ProfileManager.Instance.GetPrimaryFruitColor();
-            Color secondary = ProfileManager.Instance.GetSecondaryFruitColor();
+            bool colorblind = ProfileManager.Instance.ActiveProfile != null &&
+                              ProfileManager.Instance.ActiveProfile.Accessibility.ColorblindMode;
+            Sprite primarySprite = colorblind ? beadBlueSprite : beadRedSprite;
+            Color primaryColor = ProfileManager.Instance.GetPrimaryFruitColor();
+            Color secondaryColor = ProfileManager.Instance.GetSecondaryFruitColor();
 
             for (int i = 0; i < 10; i++)
             {
@@ -84,7 +93,17 @@ namespace KirazBahcesi.Features
                 rt.sizeDelta = new Vector2(BeadSize, BeadSize);
 
                 var img = go.GetComponent<Image>();
-                img.color = i < 5 ? primary : secondary;
+                Sprite chosenSprite = i < 5 ? primarySprite : beadGreenSprite;
+                if (chosenSprite != null)
+                {
+                    img.sprite = chosenSprite;
+                    img.color = Color.white;
+                    img.preserveAspect = true;
+                }
+                else
+                {
+                    img.color = i < 5 ? primaryColor : secondaryColor;
+                }
 
                 int beadIndex = i;
                 var btn = go.GetComponent<Button>();
@@ -113,6 +132,7 @@ namespace KirazBahcesi.Features
 
         public void LoadNextProblem()
         {
+            _isTransitioning = false;
             var profile = ProfileManager.Instance.ActiveProfile;
             var mastery = profile.GetOrCreateMastery(TopicArea.RekenrekBranch);
             _currentProblem = ProblemGenerator.GenerateRekenrek(profile.GradeLevel, mastery.CurrentScaffold);
@@ -121,7 +141,11 @@ namespace KirazBahcesi.Features
             if (promptText != null) promptText.text = _currentProblem.ShortPrompt;
 
             bool isCoverMode = _currentProblem.Kind == ProblemKind.RekenrekCoverEstimate;
-            if (coverClothRect != null) coverClothRect.gameObject.SetActive(isCoverMode);
+            if (coverClothRect != null)
+            {
+                coverClothRect.gameObject.SetActive(isCoverMode);
+                if (isCoverMode) coverClothRect.SetAsLastSibling();
+            }
             if (btnCheck != null) btnCheck.gameObject.SetActive(!isCoverMode);
             if (coverEstimateButtonRow != null) coverEstimateButtonRow.gameObject.SetActive(isCoverMode);
 
@@ -150,6 +174,7 @@ namespace KirazBahcesi.Features
         /// </summary>
         private void OnBeadOnePushClicked(bool isTopRow, int beadIndex)
         {
+            if (_isTransitioning) return;
             if (_currentProblem != null && _currentProblem.Kind == ProblemKind.RekenrekCoverEstimate)
                 return;
 
@@ -201,6 +226,7 @@ namespace KirazBahcesi.Features
 
         private void CheckOnePushAnswer()
         {
+            if (_isTransitioning) return;
             int total = _topLeftCount + _bottomLeftCount;
             EvaluateAnswer(total == _currentProblem.TargetAnswer);
         }
@@ -212,8 +238,10 @@ namespace KirazBahcesi.Features
 
             int ans = _currentProblem.TargetAnswer;
             var options = new HashSet<int> { ans };
-            while (options.Count < 4)
+            int guard = 0;
+            while (options.Count < 4 && guard < 40)
             {
+                guard++;
                 int candidate = Mathf.Clamp(ans + Random.Range(-3, 4), 1, 20);
                 options.Add(candidate);
             }
@@ -245,12 +273,14 @@ namespace KirazBahcesi.Features
 
         private void EvaluateAnswer(bool isCorrect)
         {
+            if (_isTransitioning) return;
             var profile = ProfileManager.Instance.ActiveProfile;
             var res = ProfileManager.Instance.Adaptive.RecordAttempt(profile, _currentProblem, isCorrect);
             ProfileManager.Instance.Save();
 
             if (res.IsCorrect)
             {
+                _isTransitioning = true;
                 AudioHelper.Instance?.PlaySuccessChime();
                 profile.RecordStrategyUsage(StrategyType.OnePush);
                 SessionTimer.Instance?.NotifyTaskCompleted();

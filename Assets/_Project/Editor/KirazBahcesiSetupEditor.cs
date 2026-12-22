@@ -9,15 +9,17 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+#if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem.UI;
+#endif
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace KirazBahcesi.Editor
 {
     /// <summary>
-    /// Tek menü komutuyla tüm Kiraz Bahçesi sahnelerini, Build Settings sırasını,
-    /// Canvas Scaler (1920x1080, Match 0.5) + SafeAreaFitter yapısını,
+    /// Tek menü komutuyla tüm Kiraz Bahçesi sahnelerini, 2D Orthographic kamerayı,
+    /// Build Settings sırasını, Canvas Scaler (1920x1080, Match 0.5) + SafeAreaFitter yapısını,
     /// Unity Sprite import standartlarını (PPU 100, Bilinear, Compression None, Full Rect, Pivotlar, 9-Slice 24px)
     /// ve eksik görseller için prosedürel fallback PNG'leri otomatik kurar.
     /// </summary>
@@ -63,7 +65,7 @@ namespace KirazBahcesi.Editor
             AssetDatabase.Refresh();
 
             EditorSceneManager.OpenScene(scenePaths[0]);
-            Debug.Log("[Kiraz Bahçesi] Tüm 7 sahne, Build Settings sırası ve Sprite import ayarları başarıyla kuruldu!");
+            Debug.Log("[Kiraz Bahçesi] Tüm 7 sahne, 2D kamera, Build Settings sırası ve Sprite import ayarları başarıyla kuruldu!");
         }
 
         [MenuItem("Kiraz Bahçesi/2. Sprite Import Ayarlarını Uygula")]
@@ -149,10 +151,24 @@ namespace KirazBahcesi.Editor
 
         private static (Scene scene, RectTransform safeRoot) CreateBaseScene(string bgSpriteName = "bg_day")
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // EventSystem (Input System)
+            // Temiz 2D Orthographic kamera
+            var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+            camGo.tag = "MainCamera";
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
+            var cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 5f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = ColCream;
+
+            // EventSystem (Hem New Input System hem Legacy Input Manager ile uyumlu)
+#if ENABLE_INPUT_SYSTEM
             var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+#else
+            var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+#endif
             es.transform.position = Vector3.zero;
 
             // Canvas (Scale With Screen Size, 1920x1080, Match 0.5)
@@ -171,6 +187,7 @@ namespace KirazBahcesi.Editor
             bgImg.color = Color.white;
             bgImg.sprite = LoadSprite(bgSpriteName);
             bgImg.preserveAspect = false;
+            bgImg.raycastTarget = false;
 
             // Safe Area konteyneri
             var safeGo = CreateUIObject("SafeAreaRoot", canvasGo.transform);
@@ -193,34 +210,38 @@ namespace KirazBahcesi.Editor
             var (scene, root) = CreateBaseScene("bg_day");
             var ctrl = root.gameObject.AddComponent<MainMenuController>();
 
-            var title = CreateText("Title", root, "Kiraz Bahçesi", 64, ColOutline, new Vector2(0, 420), new Vector2(900, 100));
-            var profileLabel = CreateText("ProfileLabel", root, "Bahçıvan 1 · 1. Sınıf", 30, ColOutline, new Vector2(0, 345), new Vector2(960, 50));
-            var progressLabel = CreateText("ProgressLabel", root, "Haftalık Hedef: 1/4 gün", 26, ColEmerald, new Vector2(0, 295), new Vector2(1100, 44));
+            CreateText("Title", root, "Kiraz Bahçesi", 60, ColOutline, new Vector2(0, 435), new Vector2(480, 90));
+            var profileLabel = CreateText("ProfileLabel", root, "Bahçıvan 1 · 1. Sınıf", 28, ColOutline, new Vector2(0, 355), new Vector2(960, 46));
+            var progressLabel = CreateText("ProgressLabel", root, "Haftalık Hedef: 1/4 gün", 26, ColEmerald, new Vector2(0, 305), new Vector2(1100, 44));
 
-            var btnRekenrek = CreateButton("BtnRekenrek", root, "1. Tek İtiş Meyve Dalı", ColCherry, new Vector2(-420, 110), new Vector2(380, 120));
-            var btnTenFrame = CreateButton("BtnTenFrame", root, "2. Gizli Ahşap Kasa", ColEmerald, new Vector2(0, 110), new Vector2(380, 120));
-            var btnSakuranbo = CreateButton("BtnSakuranbo", root, "3. Kiraz Bölme Ağacı", ColOak, new Vector2(420, 110), new Vector2(380, 120));
-            var btnScale = CreateButton("BtnScale", root, "4. Bahçe Terazisi", ColSage, new Vector2(-220, -60), new Vector2(380, 120));
-            var btnPath = CreateButton("BtnPath", root, "5. Bahçe Patikası (2-3. Sınıf)", ColEmerald, new Vector2(220, -60), new Vector2(400, 120));
+            var btnRekenrek = CreateButton("BtnRekenrek", root, "1. Tek İtiş Meyve Dalı", ColCherry, new Vector2(-420, 115), new Vector2(380, 120));
+            var btnTenFrame = CreateButton("BtnTenFrame", root, "2. Gizli Ahşap Kasa", ColEmerald, new Vector2(0, 115), new Vector2(380, 120));
+            var btnSakuranbo = CreateButton("BtnSakuranbo", root, "3. Kiraz Bölme Ağacı", ColOak, new Vector2(420, 115), new Vector2(380, 120));
+            var btnScale = CreateButton("BtnScale", root, "4. Bahçe Terazisi", ColSage, new Vector2(-220, -55), new Vector2(380, 120));
+            var btnPath = CreateButton("BtnPath", root, "5. Bahçe Patikası (2-3. Sınıf)", ColEmerald, new Vector2(220, -55), new Vector2(400, 120));
 
-            var btnSwitch = CreateButton("BtnSwitchProfile", root, "Profil Değiştir", ColOakInner, new Vector2(-680, 420), new Vector2(240, 64), ColOutline);
-            var btnAdd = CreateButton("BtnAddProfile", root, "+ Yeni Profil", ColOakInner, new Vector2(-420, 420), new Vector2(220, 64), ColOutline);
-            var btnParent = CreateButton("BtnParentLock", root, "Ebeveyn Paneli", ColOak, new Vector2(720, 420), new Vector2(260, 64));
+            var btnSwitch = CreateButton("BtnSwitchProfile", root, "Profil Değiştir", ColOakInner, new Vector2(-740, 435), new Vector2(220, 64), ColOutline);
+            var btnAdd = CreateButton("BtnAddProfile", root, "+ Yeni Profil", ColOakInner, new Vector2(-500, 435), new Vector2(210, 64), ColOutline);
+            var btnParent = CreateButton("BtnParentLock", root, "Ebeveyn Paneli", ColOak, new Vector2(740, 435), new Vector2(260, 64));
 
-            var mascot = CreateMascot(root, new Vector2(-680, -320));
+            var mascot = CreateMascot(root, new Vector2(-660, -320));
 
-            // Yetişkin Kilidi Modalı
-            var gatePanel = CreatePanel("AdultGatePanel", root, ColCream, new Vector2(680, 340), Vector2.zero);
+            // Yetişkin Kilidi Modalı (9-Slice ahşap panel)
+            var gatePanel = CreateWoodPanel("AdultGatePanel", root, new Vector2(680, 340), Vector2.zero);
             var gateQ = CreateText("GateQuestion", gatePanel.transform, "Ebeveyn Kilidi", 32, ColOutline, new Vector2(0, 80), new Vector2(600, 60));
             var gateInput = CreateInputField("GateInput", gatePanel.transform, new Vector2(0, 0), new Vector2(280, 64));
             var gateOk = CreateButton("GateOk", gatePanel.transform, "Giriş", ColEmerald, new Vector2(-100, -100), new Vector2(180, 64));
             var gateCancel = CreateButton("GateCancel", gatePanel.transform, "İptal", ColOak, new Vector2(100, -100), new Vector2(180, 64));
             gatePanel.SetActive(false);
 
-            // Akşam Kapanış Ekranı
-            var duskPanel = CreatePanel("DuskWindDownPanel", root, new Color(0.22f, 0.21f, 0.30f, 0.94f), new Vector2(960, 480), Vector2.zero);
-            var duskTxt = CreateText("DuskSummary", duskPanel.transform, "Harika çalıştın!", 34, ColCream, new Vector2(0, 50), new Vector2(840, 220));
-            var duskBtn = CreateButton("DuskContinue", duskPanel.transform, "Tamam, Görüşürüz!", ColSage, new Vector2(0, -140), new Vector2(320, 74));
+            // Akşam Kapanış Ekranı (bg_dusk.png ile)
+            var duskPanel = CreatePanel("DuskWindDownPanel", root, Color.white, new Vector2(1920, 1080), Vector2.zero);
+            StretchFull(duskPanel.GetComponent<RectTransform>());
+            var duskBgImg = duskPanel.GetComponent<Image>();
+            duskBgImg.sprite = LoadSprite("bg_dusk");
+            var duskCard = CreatePanel("DuskCard", duskPanel.transform, new Color(0.16f, 0.15f, 0.24f, 0.86f), new Vector2(960, 460), Vector2.zero);
+            var duskTxt = CreateText("DuskSummary", duskCard.transform, "Harika çalıştın!", 34, ColCream, new Vector2(0, 50), new Vector2(840, 220));
+            var duskBtn = CreateButton("DuskContinue", duskCard.transform, "Tamam, Görüşürüz!", ColSage, new Vector2(0, -135), new Vector2(340, 74));
             duskPanel.SetActive(false);
 
             var so = new SerializedObject(ctrl);
@@ -257,10 +278,8 @@ namespace KirazBahcesi.Editor
             var targetTxt = CreateText("TargetNumber", root, "7", 72, ColOutline, new Vector2(0, 400), new Vector2(600, 90));
             var promptTxt = CreateText("Prompt", root, "Tek itişte kaydır!", 32, ColOutline, new Vector2(0, 320), new Vector2(960, 54));
 
-            var rack = CreatePanel("RekenrekRack", root, ColOakInner, new Vector2(1040, 340), new Vector2(0, 40));
-            var rackImg = rack.GetComponent<Image>();
-            rackImg.sprite = LoadSprite("rekenrek_frame");
-            rackImg.color = Color.white;
+            var rack = CreatePanel("RekenrekRack", root, Color.white, new Vector2(1040, 340), new Vector2(0, 40));
+            rack.GetComponent<Image>().sprite = LoadSprite("rekenrek_frame");
 
             var topRow = CreateUIObject("TopRow", rack.transform).GetComponent<RectTransform>();
             topRow.anchoredPosition = new Vector2(0, 62);
@@ -269,6 +288,7 @@ namespace KirazBahcesi.Editor
 
             var cover = CreatePanel("CoverCloth", rack.transform, Color.white, new Vector2(520, 300), new Vector2(230, 0));
             cover.GetComponent<Image>().sprite = LoadSprite("cover_cloth");
+            cover.GetComponent<Image>().raycastTarget = false;
             cover.SetActive(false);
 
             var countHint = CreateText("CountHint", root, "Soldaki meyveler: 0", 30, ColEmerald, new Vector2(0, -170), new Vector2(600, 50));
@@ -276,12 +296,18 @@ namespace KirazBahcesi.Editor
             var btnHelp = CreateButton("BtnHelp", root, "Daha Çok İpucu", ColOakInner, new Vector2(680, 440), new Vector2(260, 64), ColOutline);
 
             var coverOpts = CreateUIObject("CoverOptions", root);
-            coverOpts.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -260);
+            var coverOptsRt = coverOpts.GetComponent<RectTransform>();
+            coverOptsRt.anchoredPosition = new Vector2(0, -260);
+            coverOptsRt.sizeDelta = new Vector2(640, 100);
             var hlg = coverOpts.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 24f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
-            var mascot = CreateMascot(root, new Vector2(-680, -320));
+            var mascot = CreateMascot(root, new Vector2(-660, -320));
             var worked = CreateWorkedExampleOverlay(root);
 
             var so = new SerializedObject(ctrl);
@@ -298,6 +324,9 @@ namespace KirazBahcesi.Editor
             so.FindProperty("mascotGuide").objectReferenceValue = mascot;
             so.FindProperty("workedExample").objectReferenceValue = worked;
             so.FindProperty("coverEstimateButtonRow").objectReferenceValue = coverOpts.transform;
+            so.FindProperty("beadRedSprite").objectReferenceValue = LoadSprite("bead_red");
+            so.FindProperty("beadGreenSprite").objectReferenceValue = LoadSprite("bead_green");
+            so.FindProperty("beadBlueSprite").objectReferenceValue = LoadSprite("bead_blue");
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return SaveScene(scene, "Scene_RekenrekBranch");
@@ -310,8 +339,8 @@ namespace KirazBahcesi.Editor
 
             var btnBack = CreateButton("BtnBack", root, "← Bahçe", ColOak, new Vector2(-780, 440), new Vector2(200, 64));
             var promptTxt = CreateText("Prompt", root, "Kasada kaç meyve vardı?", 38, ColOutline, new Vector2(0, 400), new Vector2(960, 64));
-            var btnFlash = CreateButton("BtnFlash", root, "Süre: 2 sn", ColOakInner, new Vector2(520, 440), new Vector2(240, 64), ColOutline);
-            var btnMode = CreateButton("BtnMode", root, "10'a Kaç Kaldı?", ColSage, new Vector2(780, 440), new Vector2(240, 64));
+            var btnFlash = CreateButton("BtnFlash", root, "Süre: 2 sn", ColOakInner, new Vector2(480, 440), new Vector2(230, 64), ColOutline);
+            var btnMode = CreateButton("BtnMode", root, "Mod: Kaç Meyve Var?", ColSage, new Vector2(760, 440), new Vector2(290, 64));
 
             var crate = CreatePanel("TenFrameCrate", root, ColOak, new Vector2(920, 380), new Vector2(0, 110));
             var grid = crate.AddComponent<GridLayoutGroup>();
@@ -323,8 +352,10 @@ namespace KirazBahcesi.Editor
 
             var cover = CreatePanel("CoverCloth", root, Color.white, new Vector2(940, 400), new Vector2(0, 110));
             cover.GetComponent<Image>().sprite = LoadSprite("cover_cloth");
+            cover.GetComponent<Image>().raycastTarget = false;
             var coverCg = cover.AddComponent<CanvasGroup>();
             coverCg.alpha = 0f;
+            coverCg.blocksRaycasts = false;
 
             var btnLook = CreateButton("BtnLookAgain", root, "Tekrar Bak", ColEmerald, new Vector2(0, -135), new Vector2(280, 74));
 
@@ -336,7 +367,7 @@ namespace KirazBahcesi.Editor
             npGrid.spacing = new Vector2(16, 12);
             npGrid.childAlignment = TextAnchor.MiddleCenter;
 
-            var mascot = CreateMascot(root, new Vector2(-720, -340));
+            var mascot = CreateMascot(root, new Vector2(-700, -340));
             var worked = CreateWorkedExampleOverlay(root);
 
             var so = new SerializedObject(ctrl);
@@ -351,6 +382,9 @@ namespace KirazBahcesi.Editor
             so.FindProperty("numberPadParent").objectReferenceValue = numPad.transform;
             so.FindProperty("mascotGuide").objectReferenceValue = mascot;
             so.FindProperty("workedExample").objectReferenceValue = worked;
+            so.FindProperty("beadRedSprite").objectReferenceValue = LoadSprite("bead_red");
+            so.FindProperty("beadGreenSprite").objectReferenceValue = LoadSprite("bead_green");
+            so.FindProperty("beadBlueSprite").objectReferenceValue = LoadSprite("bead_blue");
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return SaveScene(scene, "Scene_TenFrameCrate");
@@ -366,26 +400,42 @@ namespace KirazBahcesi.Editor
             var modeBadge = CreateText("ModeBadge", root, "Toplama · 10'a Tamamlama", 28, ColEmerald, new Vector2(0, 430), new Vector2(700, 46));
             var exprTxt = CreateText("Expression", root, "8 + 5 = ?", 66, ColOutline, new Vector2(0, 340), new Vector2(600, 86));
 
-            var basket = CreatePanel("TenBasket", root, ColOakInner, new Vector2(320, 180), new Vector2(-280, 100));
+            var basket = CreateWoodPanel("TenBasket", root, new Vector2(320, 180), new Vector2(-280, 100));
             var basketTxt = CreateText("BasketText", basket.transform, "8 sepeti", 36, ColOutline, Vector2.zero, new Vector2(280, 120));
 
-            var btnSplit = CreateButton("BtnSplitCherry", root, "5\n(Böl)", ColCherry, new Vector2(240, 130), new Vector2(180, 150));
+            var btnSplit = CreateButton("BtnSplitCherry", root, "5\n(Böl)", Color.white, new Vector2(240, 130), new Vector2(180, 180), ColCream);
+            var splitImg = btnSplit.GetComponent<Image>();
+            splitImg.sprite = LoadSprite("cherry_pair");
+            splitImg.preserveAspect = true;
 
             var branches = CreateUIObject("SplitBranches", root);
-            var btnLeftPart = CreateButton("BtnLeftPart", branches.transform, "2", ColCherry, new Vector2(120, -40), new Vector2(120, 120));
-            var rightRem = CreatePanel("RightRem", branches.transform, ColEmerald, new Vector2(120, 120), new Vector2(360, -40));
+            var btnLeftPart = CreateButton("BtnLeftPart", branches.transform, "2", Color.white, new Vector2(120, -40), new Vector2(130, 130), ColCream);
+            var lpImg = btnLeftPart.GetComponent<Image>();
+            lpImg.sprite = LoadSprite("cherry_single");
+            lpImg.preserveAspect = true;
+
+            var rightRem = CreatePanel("RightRem", branches.transform, Color.white, new Vector2(130, 130), new Vector2(360, -40));
+            var rrImg = rightRem.GetComponent<Image>();
+            rrImg.sprite = LoadSprite("bead_green");
+            rrImg.preserveAspect = true;
             var rightRemTxt = CreateText("RightRemTxt", rightRem.transform, "3", 42, ColCream, Vector2.zero, new Vector2(100, 80));
             branches.SetActive(false);
 
             var stepTxt = CreateText("StepEquation", root, "1. Adım: Kiraza dokun!", 34, ColOutline, new Vector2(0, -170), new Vector2(1100, 60));
 
             var choices = CreateUIObject("AnswerChoices", root);
-            choices.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -280);
+            var choicesRt = choices.GetComponent<RectTransform>();
+            choicesRt.anchoredPosition = new Vector2(0, -280);
+            choicesRt.sizeDelta = new Vector2(640, 100);
             var hlg = choices.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 28f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
-            var mascot = CreateMascot(root, new Vector2(-700, -320));
+            var mascot = CreateMascot(root, new Vector2(-680, -320));
             var worked = CreateWorkedExampleOverlay(root);
 
             var so = new SerializedObject(ctrl);
@@ -421,10 +471,14 @@ namespace KirazBahcesi.Editor
             var modeLbl = CreateText("ModeLabel", root, "Bahçe Terazisi · Denge", 28, ColEmerald, new Vector2(0, 430), new Vector2(600, 46));
             var exprTxt = CreateText("Expression", root, "10 = 7 + ?", 62, ColOutline, new Vector2(0, 340), new Vector2(700, 80));
 
+            // Terazi ahşap tabanı
+            CreatePanel("ScaleBasePillar", root, ColOak, new Vector2(46, 220), new Vector2(0, 10));
+            CreatePanel("ScaleBaseFoot", root, ColOutline, new Vector2(260, 28), new Vector2(0, -100));
+
             var beam = CreatePanel("ScaleBeam", root, ColOak, new Vector2(780, 36), new Vector2(0, 120));
-            var leftPan = CreatePanel("LeftPan", beam.transform, ColOakInner, new Vector2(240, 130), new Vector2(-310, -110));
+            var leftPan = CreateWoodPanel("LeftPan", beam.transform, new Vector2(240, 130), new Vector2(-310, -110));
             var leftPanTxt = CreateText("LeftPanTxt", leftPan.transform, "10", 40, ColOutline, Vector2.zero, new Vector2(220, 100));
-            var rightPan = CreatePanel("RightPan", beam.transform, ColOakInner, new Vector2(240, 130), new Vector2(310, -110));
+            var rightPan = CreateWoodPanel("RightPan", beam.transform, new Vector2(240, 130), new Vector2(310, -110));
             var rightPanTxt = CreateText("RightPanTxt", rightPan.transform, "7 + 0", 40, ColOutline, Vector2.zero, new Vector2(220, 100));
 
             var btnMinus1 = CreateButton("BtnMinus1", root, "-1", ColOak, new Vector2(-240, -190), new Vector2(130, 80));
@@ -432,7 +486,7 @@ namespace KirazBahcesi.Editor
             var btnPlus5 = CreateButton("BtnPlus5", root, "+5", ColCherry, new Vector2(80, -190), new Vector2(130, 80));
             var btnCheck = CreateButton("BtnCheck", root, "Dengele!", ColSage, new Vector2(280, -190), new Vector2(220, 80));
 
-            var mascot = CreateMascot(root, new Vector2(-700, -320));
+            var mascot = CreateMascot(root, new Vector2(-680, -320));
             var worked = CreateWorkedExampleOverlay(root);
             var stratUi = CreateStrategySelectorOverlay(root);
 
@@ -466,14 +520,26 @@ namespace KirazBahcesi.Editor
             var exprTxt = CreateText("Expression", root, "24 + 13 = ?", 62, ColOutline, new Vector2(0, 380), new Vector2(720, 80));
             var posTxt = CreateText("CurrentPos", root, "Konum: 24", 36, ColEmerald, new Vector2(0, 290), new Vector2(400, 54));
 
-            var pathLine = CreatePanel("PathLine", root, ColOak, new Vector2(1260, 20), new Vector2(0, 40));
+            CreatePanel("PathLine", root, ColOak, new Vector2(1260, 20), new Vector2(0, 40));
+
+            // Başlangıç ve hedef adım taşları
+            var startStone = CreatePanel("StartStone", root, Color.white, new Vector2(110, 70), new Vector2(-560, 36));
+            startStone.GetComponent<Image>().sprite = LoadSprite("stepping_stone");
+            startStone.GetComponent<Image>().preserveAspect = true;
+
+            var endStone = CreatePanel("EndStone", root, Color.white, new Vector2(110, 70), new Vector2(560, 36));
+            endStone.GetComponent<Image>().sprite = LoadSprite("stepping_stone");
+            endStone.GetComponent<Image>().preserveAspect = true;
+
             var startAnchor = CreateUIObject("StartAnchor", root).GetComponent<RectTransform>();
-            startAnchor.anchoredPosition = new Vector2(-560, 100);
+            startAnchor.anchoredPosition = new Vector2(-560, 110);
             var endAnchor = CreateUIObject("EndAnchor", root).GetComponent<RectTransform>();
-            endAnchor.anchoredPosition = new Vector2(560, 100);
+            endAnchor.anchoredPosition = new Vector2(560, 110);
 
             var frogGo = CreatePanel("Frog", root, Color.white, new Vector2(130, 130), startAnchor.anchoredPosition);
-            frogGo.GetComponent<Image>().sprite = LoadSprite("frog_hop");
+            var frogImg = frogGo.GetComponent<Image>();
+            frogImg.sprite = LoadSprite("frog_hop");
+            frogImg.preserveAspect = true;
 
             var logTxt = CreateText("JumpLog", root, "24", 28, ColOutline, new Vector2(0, -60), new Vector2(1300, 60));
 
@@ -493,7 +559,7 @@ namespace KirazBahcesi.Editor
             hcGrid.constraintCount = 10;
             hcPanel.SetActive(false);
 
-            var mascot = CreateMascot(root, new Vector2(-720, -340));
+            var mascot = CreateMascot(root, new Vector2(-700, -340));
             var worked = CreateWorkedExampleOverlay(root);
 
             var so = new SerializedObject(ctrl);
@@ -527,10 +593,10 @@ namespace KirazBahcesi.Editor
             var btnBack = CreateButton("BtnBack", root, "← Bahçeye Dön", ColOak, new Vector2(-740, 440), new Vector2(260, 64));
             var header = CreateText("Header", root, "Ebeveyn Paneli", 44, ColOutline, new Vector2(0, 430), new Vector2(960, 68));
 
-            var leftCard = CreatePanel("MasteryCard", root, ColCream, new Vector2(820, 420), new Vector2(-430, 120));
+            var leftCard = CreateWoodPanel("MasteryCard", root, new Vector2(820, 420), new Vector2(-430, 120));
             var masteryTxt = CreateText("MasterySummary", leftCard.transform, "", 24, ColOutline, Vector2.zero, new Vector2(760, 370), TextAlignmentOptions.TopLeft);
 
-            var rightCard = CreatePanel("StrategyCard", root, ColCream, new Vector2(820, 420), new Vector2(430, 120));
+            var rightCard = CreateWoodPanel("StrategyCard", root, new Vector2(820, 420), new Vector2(430, 120));
             var stratTxt = CreateText("StrategyChart", rightCard.transform, "", 24, ColOutline, Vector2.zero, new Vector2(760, 370), TextAlignmentOptions.TopLeft);
 
             var btnGrade = CreateButton("BtnGrade", root, "1. Sınıf (MEB TYMM)", ColEmerald, new Vector2(-460, -180), new Vector2(420, 74));
@@ -576,10 +642,11 @@ namespace KirazBahcesi.Editor
             irt.anchoredPosition = new Vector2(-130, 0);
             irt.sizeDelta = new Vector2(160, 160);
             var raw = imgGo.AddComponent<RawImage>();
+            raw.color = Color.white;
             raw.texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{SpritesFolder}/mascot_hedgehog.png");
 
-            var bubble = CreatePanel("SpeechBubble", go.transform, ColCream, new Vector2(300, 130), new Vector2(100, 10));
-            var txt = CreateText("SpeechTxt", bubble.transform, "Merhaba!", 22, ColOutline, Vector2.zero, new Vector2(270, 110));
+            var bubble = CreateWoodPanel("SpeechBubble", go.transform, new Vector2(300, 130), new Vector2(100, 10));
+            var txt = CreateText("SpeechTxt", bubble.transform, "Merhaba!", 22, ColOutline, Vector2.zero, new Vector2(266, 106));
 
             var guide = go.AddComponent<MascotGuide>();
             guide.Configure(raw, txt, bubble.GetComponent<RectTransform>());
@@ -588,7 +655,7 @@ namespace KirazBahcesi.Editor
 
         private static WorkedExamplePlayer CreateWorkedExampleOverlay(Transform parent)
         {
-            var panel = CreatePanel("WorkedExampleOverlay", parent, new Color(0.984f, 0.973f, 0.945f, 0.97f), new Vector2(880, 480), Vector2.zero);
+            var panel = CreateWoodPanel("WorkedExampleOverlay", parent, new Vector2(880, 480), Vector2.zero);
             var cg = panel.AddComponent<CanvasGroup>();
             var title = CreateText("Title", panel.transform, "Birlikte Çözelim", 40, ColEmerald, new Vector2(0, 170), new Vector2(760, 60));
             var diagram = CreateText("Diagram", panel.transform, "", 38, ColOutline, new Vector2(0, 50), new Vector2(780, 140));
@@ -602,7 +669,7 @@ namespace KirazBahcesi.Editor
 
         private static StrategySelectorUI CreateStrategySelectorOverlay(Transform parent)
         {
-            var panel = CreatePanel("StrategySelectorOverlay", parent, new Color(0.984f, 0.973f, 0.945f, 0.97f), new Vector2(960, 320), Vector2.zero);
+            var panel = CreateWoodPanel("StrategySelectorOverlay", parent, new Vector2(960, 320), Vector2.zero);
             var cg = panel.AddComponent<CanvasGroup>();
             CreateText("Title", panel.transform, "Nasıl çözdün?", 38, ColOutline, new Vector2(0, 100), new Vector2(600, 56));
             var b1 = CreateButton("BtnMake10", panel.transform, "10 Yaptım", ColCherry, new Vector2(-330, -25), new Vector2(200, 96));
@@ -630,6 +697,23 @@ namespace KirazBahcesi.Editor
             rt.anchoredPosition = pos;
             var img = go.AddComponent<Image>();
             img.color = col;
+            return go;
+        }
+
+        private static GameObject CreateWoodPanel(string name, Transform parent, Vector2 size, Vector2 pos)
+        {
+            var go = CreatePanel(name, parent, Color.white, size, pos);
+            var img = go.GetComponent<Image>();
+            var wood = LoadSprite("wood_panel_9slice");
+            if (wood != null)
+            {
+                img.sprite = wood;
+                img.type = Image.Type.Sliced;
+            }
+            else
+            {
+                img.color = ColCream;
+            }
             return go;
         }
 
